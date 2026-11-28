@@ -182,6 +182,13 @@
       color: var(--gold);
     }
 
+    .users-toolbar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
     .users-list {
       display: flex;
       flex-direction: column;
@@ -190,7 +197,7 @@
       overflow-y: auto;
     }
 
-    .user-item {
+    .user-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -201,26 +208,26 @@
       border: 1px solid rgba(255, 255, 255, 0.09);
     }
 
-    .user-main {
+    .user-info {
       min-width: 0;
     }
 
-    .user-name {
+    .user-primary {
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 800;
       color: var(--text);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    .user-meta {
+    .user-secondary {
       font-size: 11px;
       color: var(--sec);
       margin-top: 2px;
     }
 
-    .user-tag {
+    .user-status {
       font-size: 10px;
       font-weight: 800;
       padding: 4px 8px;
@@ -231,7 +238,7 @@
       border: 1px solid var(--gold-border);
     }
 
-    .user-tag.new {
+    .user-status.new {
       background: rgba(52, 211, 153, 0.15);
       color: var(--green);
       border-color: rgba(52, 211, 153, 0.4);
@@ -340,6 +347,37 @@
       border-radius: 12px;
       border: 1px solid var(--border);
       display: none;
+    }
+
+    .live-ad-box {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 16px;
+      background: var(--recessed);
+      border: 1px solid var(--border);
+    }
+
+    .live-ad-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: var(--gold);
+      background: rgba(255, 210, 63, 0.15);
+      border: 1px solid var(--gold-border);
+      margin-bottom: 6px;
+    }
+
+    .live-ad-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .live-ad-desc {
+      font-size: 12px;
+      color: var(--sec);
     }
 
     .btn-gold {
@@ -610,7 +648,7 @@
           <div class="header">
             <div>
               <h1 class="title">Админ панель</h1>
-              <p class="sub">Аналитика аккаунтов и управление рекламой</p>
+              <p class="sub">Аккаунты по периодам, рост и реклама</p>
             </div>
             <div class="badge" id="statusBadge">ONLINE</div>
           </div>
@@ -646,8 +684,8 @@
             </div>
 
             <div class="section-title">
-              <span>Период просмотра аккаунтов и роста</span>
-              <button type="button" class="pill" id="reloadStatsBtn" style="padding:5px 10px;">Обновить</button>
+              <span>Период: <span id="activePeriodTitle">Сутки</span></span>
+              <button type="button" class="pill" id="refreshStatsBtn" style="padding:5px 10px;">Обновить</button>
             </div>
             <div class="period-pills">
               <button type="button" class="pill active" data-days="1">Сутки</button>
@@ -658,18 +696,22 @@
 
             <div class="card">
               <div class="section-title" style="margin-left:0;">
-                <span>Кто заходил (<span id="periodUsersCount">0</span>)</span>
-                <span id="periodLabelHint" style="text-transform:none;letter-spacing:0;">За сутки</span>
+                <span>Аккаунты, заходившие за период (<span id="accountsPeriodCount">0</span>)</span>
               </div>
-              <div class="field" style="margin-bottom:10px;">
-                <input type="text" id="userFilterInput" class="input" placeholder="Поиск по ID, @username или имени..." />
+              <div class="users-toolbar">
+                <input type="text" id="accountSearchInput" class="input" style="flex:1;min-width:180px;" placeholder="Поиск по ID, @username или имени..." />
+                <button type="button" class="pill active" id="filterAllAccountsBtn">Все</button>
+                <button type="button" class="pill" id="filterNewAccountsBtn">Только новые</button>
               </div>
-              <div class="users-list" id="periodUsersList">
+              <div class="users-list" id="accountsPeriodList">
                 <div style="font-size:12px;color:var(--sec);">Загрузка аккаунтов...</div>
               </div>
             </div>
 
             <div class="card">
+              <div class="section-title" style="margin-left:0;">
+                <span>Динамика по дням</span>
+              </div>
               <table class="growth-table">
                 <thead>
                   <tr>
@@ -738,6 +780,12 @@
                 <input type="text" id="adUrl" class="input" value="https://t.me/" />
               </div>
 
+              <div class="live-ad-box">
+                <span class="live-ad-tag" id="liveAdTag">Реклама</span>
+                <div class="live-ad-title" id="liveAdTitle">Предпросмотр баннера</div>
+                <div class="live-ad-desc" id="liveAdDesc">Заполни заголовок и описание выше</div>
+              </div>
+
               <div class="field">
                 <label for="ghTokenInput">GitHub токен (для автозагрузки в репозиторий)</label>
                 <input type="password" id="ghTokenInput" class="input" placeholder="github_pat_..." />
@@ -770,11 +818,12 @@
           viewAd.style.display = "block";
         });
 
-        // === ЛОГИКА СТАТИСТИКИ И АККАУНТОВ ===
+        // === ЛОГИКА СТАТИСТИКИ И СПИСКА АККАУНТОВ ===
         let allUsersMap = {};
         let daysMap = {};
-        let adClicksTotal = 0;
+        let adClicksCount = 0;
         let currentPeriodDays = 1;
+        let onlyNewFilter = false;
 
         function getDateStr(daysAgo) {
           const d = new Date();
@@ -785,17 +834,17 @@
           return y + "-" + m + "-" + day;
         }
 
-        function getPeriodTitle(days) {
-          if (days === 1) return "За сутки";
-          if (days === 7) return "За неделю";
-          if (days === 30) return "За месяц";
-          return "За всё время";
+        function getPeriodLabel(days) {
+          if (days === 1) return "Сутки";
+          if (days === 7) return "Неделя (7 дн.)";
+          if (days === 30) return "Месяц (30 дн.)";
+          return "Всё время";
         }
 
-        function normalizeUserRecord(uid, rawUser, fallbackLast) {
-          const u = rawUser && typeof rawUser === "object" ? rawUser : {};
+        function normalizeAccount(uid, raw, fallbackLastDate) {
+          const u = raw && typeof raw === "object" ? raw : {};
           const first = u.first_seen || u.first || "";
-          const last = u.last_seen || u.last || fallbackLast || first;
+          const last = u.last_seen || u.last || fallbackLastDate || first;
           const name = u.name || [u.first_name, u.last_name].filter(Boolean).join(" ") || "";
           const username = u.username ? String(u.username).replace(/^@/, "") : "";
           return {
@@ -812,9 +861,9 @@
           const weekCutoff = getDateStr(6);
           const monthCutoff = getDateStr(29);
 
-          const mergedUsers = {};
+          const merged = {};
           Object.keys(allUsersMap).forEach(function (uid) {
-            mergedUsers[String(uid)] = normalizeUserRecord(uid, allUsersMap[uid], "");
+            merged[String(uid)] = normalizeAccount(uid, allUsersMap[uid], "");
           });
 
           Object.keys(daysMap).forEach(function (dKey) {
@@ -822,16 +871,16 @@
             if (dObj && Array.isArray(dObj.active_users)) {
               dObj.active_users.forEach(function (uid) {
                 const key = String(uid);
-                if (!mergedUsers[key]) {
-                  mergedUsers[key] = normalizeUserRecord(key, {}, dKey);
-                } else if (!mergedUsers[key].last || dKey > mergedUsers[key].last) {
-                  mergedUsers[key].last = dKey;
+                if (!merged[key]) {
+                  merged[key] = normalizeAccount(key, {}, dKey);
+                } else if (!merged[key].last || dKey > merged[key].last) {
+                  merged[key].last = dKey;
                 }
               });
             }
           });
 
-          const uids = Object.keys(mergedUsers);
+          const allIds = Object.keys(merged);
           let dayActive = 0, dayNew = 0;
           let weekActive = 0, weekNew = 0;
           let monthActive = 0, monthNew = 0;
@@ -839,10 +888,10 @@
           const dailyNewMap = {};
           const dailyActiveMap = {};
 
-          uids.forEach(function (uid) {
-            const u = mergedUsers[uid];
-            const first = u.first || todayStr;
-            const last = u.last || first;
+          allIds.forEach(function (uid) {
+            const acc = merged[uid];
+            const first = acc.first || todayStr;
+            const last = acc.last || first;
 
             if (last >= todayStr) dayActive++;
             if (first >= todayStr) dayNew++;
@@ -863,54 +912,56 @@
           document.getElementById("newWeek").textContent = "+" + weekNew + " новых";
           document.getElementById("valMonth").textContent = monthActive;
           document.getElementById("newMonth").textContent = "+" + monthNew + " новых";
-          document.getElementById("valAll").textContent = uids.length;
-          document.getElementById("adClicksValue").textContent = String(adClicksTotal);
+          document.getElementById("valAll").textContent = allIds.length;
+          document.getElementById("adClicksValue").textContent = String(adClicksCount);
+          document.getElementById("activePeriodTitle").textContent = getPeriodLabel(currentPeriodDays);
 
           const periodCutoff = currentPeriodDays >= 9999 ? "" : getDateStr(currentPeriodDays - 1);
-          document.getElementById("periodLabelHint").textContent = getPeriodTitle(currentPeriodDays);
+          const searchQuery = (document.getElementById("accountSearchInput").value || "").trim().toLowerCase();
 
-          const periodUsers = uids
-            .map(function (uid) { return mergedUsers[uid]; })
-            .filter(function (u) {
-              if (!periodCutoff) return true;
-              return (u.last && u.last >= periodCutoff) || (u.first && u.first >= periodCutoff);
+          const periodAccounts = allIds
+            .map(function (uid) {
+              const acc = merged[uid];
+              const isNew = periodCutoff ? Boolean(acc.first && acc.first >= periodCutoff) : Boolean(acc.first);
+              const visitedInPeriod = !periodCutoff
+                ? true
+                : Boolean((acc.last && acc.last >= periodCutoff) || (acc.first && acc.first >= periodCutoff));
+              return Object.assign({}, acc, { isNew: isNew, visitedInPeriod: visitedInPeriod });
+            })
+            .filter(function (acc) {
+              if (!acc.visitedInPeriod) return false;
+              if (onlyNewFilter && !acc.isNew) return false;
+              if (!searchQuery) return true;
+              return (
+                acc.id.toLowerCase().indexOf(searchQuery) !== -1 ||
+                acc.name.toLowerCase().indexOf(searchQuery) !== -1 ||
+                acc.username.toLowerCase().indexOf(searchQuery) !== -1
+              );
             })
             .sort(function (a, b) {
               if (b.last !== a.last) return String(b.last).localeCompare(String(a.last));
               return String(b.id).localeCompare(String(a.id));
             });
 
-          const searchVal = (document.getElementById("userFilterInput").value || "").trim().toLowerCase();
-          const filteredUsers = searchVal
-            ? periodUsers.filter(function (u) {
-                return (
-                  u.id.toLowerCase().indexOf(searchVal) !== -1 ||
-                  u.name.toLowerCase().indexOf(searchVal) !== -1 ||
-                  u.username.toLowerCase().indexOf(searchVal) !== -1
-                );
-              })
-            : periodUsers;
+          document.getElementById("accountsPeriodCount").textContent = String(periodAccounts.length);
 
-          document.getElementById("periodUsersCount").textContent = String(filteredUsers.length);
-
-          const usersListEl = document.getElementById("periodUsersList");
-          if (filteredUsers.length === 0) {
-            usersListEl.innerHTML = "<div style='font-size:12px;color:var(--sec);'>За выбранный период аккаунтов нет</div>";
+          const listEl = document.getElementById("accountsPeriodList");
+          if (periodAccounts.length === 0) {
+            listEl.innerHTML = "<div style='font-size:12px;color:var(--sec);'>Нет аккаунтов за выбранный период по заданным условиям</div>";
           } else {
-            usersListEl.innerHTML = filteredUsers.map(function (u) {
-              const isNew = periodCutoff ? (u.first && u.first >= periodCutoff) : Boolean(u.first);
+            listEl.innerHTML = periodAccounts.map(function (acc) {
               const titleParts = [];
-              if (u.name) titleParts.push(u.name);
-              if (u.username) titleParts.push("@" + u.username);
-              titleParts.push("ID: " + u.id);
+              if (acc.name) titleParts.push(acc.name);
+              if (acc.username) titleParts.push("@" + acc.username);
+              titleParts.push("ID: " + acc.id);
 
               return (
-                "<div class='user-item'>" +
-                  "<div class='user-main'>" +
-                    "<div class='user-name'>" + titleParts.join(" · ") + "</div>" +
-                    "<div class='user-meta'>Вход: " + (u.last || "—") + " · Первый: " + (u.first || "—") + "</div>" +
+                "<div class='user-row'>" +
+                  "<div class='user-info'>" +
+                    "<div class='user-primary'>" + titleParts.join(" · ") + "</div>" +
+                    "<div class='user-secondary'>Последний вход: " + (acc.last || "—") + " · Первый вход: " + (acc.first || "—") + "</div>" +
                   "</div>" +
-                  "<span class='user-tag" + (isNew ? " new" : "") + "'>" + (isNew ? "Новый" : "Активен") + "</span>" +
+                  "<span class='user-status" + (acc.isNew ? " new" : "") + "'>" + (acc.isNew ? "Новый" : "Активен") + "</span>" +
                 "</div>"
               );
             }).join("");
@@ -948,7 +999,7 @@
           }
         }
 
-        function loadStatsFromJsonBin() {
+        function fetchStatsFromJsonBin() {
           if (!JSONBIN_BIN_ID || JSONBIN_BIN_ID.indexOf("ВСТАВЬ") !== -1) {
             document.getElementById("growthTbody").innerHTML =
               "<tr><td colspan='4' style='color:var(--sec);'>Укажи JSONBIN_BIN_ID и JSONBIN_API_KEY в коде</td></tr>";
@@ -965,7 +1016,7 @@
               if (rec) {
                 allUsersMap = rec.users && typeof rec.users === "object" ? rec.users : {};
                 daysMap = rec.days && typeof rec.days === "object" ? rec.days : {};
-                adClicksTotal = typeof rec.ad_clicks === "number" ? rec.ad_clicks : 0;
+                adClicksCount = typeof rec.ad_clicks === "number" ? rec.ad_clicks : 0;
               }
               computeAndRenderStats();
             })
@@ -984,10 +1035,27 @@
           });
         });
 
-        document.getElementById("userFilterInput").addEventListener("input", computeAndRenderStats);
-        document.getElementById("reloadStatsBtn").addEventListener("click", loadStatsFromJsonBin);
+        const filterAllBtn = document.getElementById("filterAllAccountsBtn");
+        const filterNewBtn = document.getElementById("filterNewAccountsBtn");
 
-        loadStatsFromJsonBin();
+        filterAllBtn.addEventListener("click", function () {
+          onlyNewFilter = false;
+          filterAllBtn.classList.add("active");
+          filterNewBtn.classList.remove("active");
+          computeAndRenderStats();
+        });
+
+        filterNewBtn.addEventListener("click", function () {
+          onlyNewFilter = true;
+          filterNewBtn.classList.add("active");
+          filterAllBtn.classList.remove("active");
+          computeAndRenderStats();
+        });
+
+        document.getElementById("accountSearchInput").addEventListener("input", computeAndRenderStats);
+        document.getElementById("refreshStatsBtn").addEventListener("click", fetchStatsFromJsonBin);
+
+        fetchStatsFromJsonBin();
 
         // === ЛОГИКА ВКЛАДКИ РЕКЛАМА ===
         let selectedMediaType = "none";
@@ -1002,6 +1070,21 @@
         const vidPreview = document.getElementById("vidPreview");
         const ghTokenInput = document.getElementById("ghTokenInput");
         const adToast = document.getElementById("adToast");
+
+        const liveAdTag = document.getElementById("liveAdTag");
+        const liveAdTitle = document.getElementById("liveAdTitle");
+        const liveAdDesc = document.getElementById("liveAdDesc");
+
+        function syncLiveAdPreview() {
+          const tagVal = document.getElementById("adTag").value.trim() || "Реклама";
+          const titleVal = document.getElementById("adTitle").value.trim() || "Предпросмотр баннера";
+          const descVal = document.getElementById("adDesc").value.trim() || "Заполни заголовок и описание выше";
+          const enabledVal = document.getElementById("adEnabled").checked;
+          liveAdTag.textContent = tagVal;
+          liveAdTitle.textContent = titleVal;
+          liveAdDesc.textContent = descVal;
+          liveAdTag.parentElement.style.opacity = enabledVal ? "1" : "0.45";
+        }
 
         try {
           const savedTok = localStorage.getItem(GH_TOKEN_STORAGE);
@@ -1052,6 +1135,11 @@
           }
         });
 
+        ["adTag", "adTitle", "adDesc", "adEnabled"].forEach(function (id) {
+          document.getElementById(id).addEventListener("input", syncLiveAdPreview);
+          document.getElementById(id).addEventListener("change", syncLiveAdPreview);
+        });
+
         const targetAdUrl = "https://" + GITHUB_OWNER + ".github.io/" + TARGET_REPO + "/ad.json?v=" + Date.now();
         fetch(targetAdUrl, { cache: "no-store" })
           .then(function (r) { return r.ok ? r.json() : null; })
@@ -1064,8 +1152,11 @@
             if (cfg.url) document.getElementById("adUrl").value = cfg.url;
             if (cfg.media_url) currentRemoteMediaUrl = cfg.media_url;
             setMediaType(cfg.media_type || "none");
+            syncLiveAdPreview();
           })
-          .catch(function () {});
+          .catch(function () { syncLiveAdPreview(); });
+
+        syncLiveAdPreview();
 
         document.getElementById("publishAdBtn").addEventListener("click", async function () {
           const token = ghTokenInput.value.trim();
