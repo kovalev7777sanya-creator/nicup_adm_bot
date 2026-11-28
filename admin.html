@@ -1,1 +1,959 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NicUp — Админ-панель</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg-deep: #040711;
+      --bg-grad-top: #0b1b3d;
+      --orb-blue: rgba(37, 99, 235, 0.34);
+      --orb-cyan: rgba(56, 189, 248, 0.22);
+      --orb-indigo: rgba(29, 78, 216, 0.26);
 
+      --glass-surface: rgba(14, 24, 48, 0.62);
+      --glass-recessed: rgba(4, 9, 22, 0.72);
+      --glass-border: rgba(96, 165, 250, 0.24);
+      --glass-highlight: rgba(186, 230, 253, 0.28);
+
+      --text-main: #ffffff;
+      --text-sec: rgba(219, 234, 254, 0.74);
+      --blue-bright: #38bdf8;
+      --green: #4ade80;
+      --amber: #fbbf24;
+      --pink: #fb7185;
+
+      --brand-nic: #ffffff;
+      --row-border: rgba(96, 165, 250, 0.14);
+      --ad-bg: radial-gradient(circle at 88% 22%, rgba(56, 189, 248, 0.34), transparent 52%),
+        linear-gradient(135deg, rgba(15, 29, 64, 0.9) 0%, rgba(29, 78, 216, 0.58) 100%);
+      --ad-border: rgba(96, 165, 250, 0.38);
+
+      --ios-spring: cubic-bezier(0.22, 1.16, 0.36, 1);
+    }
+
+    body.light-theme {
+      --bg-deep: #e8eef8;
+      --bg-grad-top: #f8fbff;
+      --orb-blue: rgba(59, 130, 246, 0.18);
+      --orb-cyan: rgba(14, 165, 233, 0.14);
+      --orb-indigo: rgba(99, 102, 241, 0.14);
+
+      --glass-surface: rgba(255, 255, 255, 0.76);
+      --glass-recessed: rgba(226, 236, 250, 0.85);
+      --glass-border: rgba(59, 130, 246, 0.22);
+      --glass-highlight: rgba(255, 255, 255, 0.85);
+
+      --text-main: #0f172a;
+      --text-sec: rgba(30, 41, 59, 0.76);
+      --blue-bright: #0284c7;
+      --green: #16a34a;
+      --amber: #d97706;
+      --pink: #e11d48;
+
+      --brand-nic: #0f172a;
+      --row-border: rgba(15, 23, 42, 0.08);
+      --ad-bg: radial-gradient(circle at 88% 22%, rgba(56, 189, 248, 0.26), transparent 52%),
+        linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(219, 234, 254, 0.86) 100%);
+      --ad-border: rgba(59, 130, 246, 0.32);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 0%, var(--bg-grad-top) 0%, var(--bg-deep) 62%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      font-weight: 600;
+      padding: 14px 16px 48px;
+      position: relative;
+      overflow-x: hidden;
+      transition: background 0.25s ease, color 0.2s ease;
+    }
+
+    button, input, textarea, .section-title, .ad-title {
+      font-weight: 800;
+    }
+
+    .bg-orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(75px);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb-1 { width: 260px; height: 260px; top: -60px; left: -50px; background: var(--orb-blue); }
+    .orb-2 { width: 240px; height: 240px; top: 220px; right: -70px; background: var(--orb-cyan); }
+    .orb-3 { width: 280px; height: 280px; bottom: 40px; left: 10%; background: var(--orb-indigo); }
+
+    .app-wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .top-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 2px 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-wordmark {
+      display: inline-block;
+      font-family: "Arial Black", "Segoe UI Black", "SF Pro Display", Impact, sans-serif;
+      font-size: 28px;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: -0.045em;
+      line-height: 1;
+    }
+
+    .brand-nic { color: var(--brand-nic); }
+    .brand-up { color: #1677ff; margin-left: 1px; }
+
+    .admin-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 999px;
+      color: var(--blue-bright);
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-surface);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.2s var(--ios-spring), background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .pill-btn:active { transform: scale(0.95); }
+
+    .pill-btn.primary {
+      background: linear-gradient(135deg, #38bdf8 0%, #2563eb 100%);
+      color: #ffffff;
+      border-color: rgba(147, 197, 253, 0.5);
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+    }
+
+    .glass-card {
+      background: var(--glass-surface);
+      backdrop-filter: blur(26px) saturate(185%);
+      -webkit-backdrop-filter: blur(26px) saturate(185%);
+      border: 1px solid var(--glass-border);
+      border-radius: 26px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow:
+        inset 0 1px 0 var(--glass-highlight),
+        0 14px 32px rgba(0, 0, 0, 0.22);
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .period-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--glass-recessed);
+      border: 1px solid var(--glass-border);
+      margin-bottom: 14px;
+    }
+
+    .period-btn {
+      padding: 9px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-sec);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.22s var(--ios-spring);
+    }
+
+    .period-btn.active {
+      background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+      color: #ffffff;
+      border-color: rgba(147, 197, 253, 0.5);
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.38);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 560px) {
+      .stats-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .stat-box {
+      padding: 13px 14px;
+      border-radius: 18px;
+      background: var(--glass-recessed);
+      border: 1px solid var(--glass-border);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-sec);
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-size: 21px;
+      font-weight: 900;
+      color: var(--blue-bright);
+    }
+
+    .stat-val.green { color: var(--green); }
+    .stat-val.amber { color: var(--amber); }
+    .stat-val.pink { color: var(--pink); }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .glass-input, .glass-textarea {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 16px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-recessed);
+      color: var(--text-main);
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .glass-input:focus, .glass-textarea:focus {
+      border-color: var(--blue-bright);
+    }
+
+    .glass-textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .users-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 380px;
+      overflow-y: auto;
+    }
+
+    .user-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 16px;
+      background: var(--glass-recessed);
+      border: 1px solid var(--row-border);
+    }
+
+    .user-main {
+      min-width: 0;
+    }
+
+    .user-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .user-sub {
+      font-size: 11px;
+      color: var(--text-sec);
+      margin-top: 2px;
+    }
+
+    .user-badges {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .tag-pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--blue-bright);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .tag-pill.new {
+      background: rgba(74, 222, 128, 0.16);
+      color: var(--green);
+      border-color: rgba(74, 222, 128, 0.35);
+    }
+
+    .ad-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 600px) {
+      .ad-grid {
+        grid-template-columns: 1.15fr 0.85fr;
+        align-items: start;
+      }
+    }
+
+    .form-field {
+      margin-bottom: 10px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-sec);
+      margin-bottom: 5px;
+    }
+
+    .toggle-ad-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-recessed);
+      color: var(--text-sec);
+      font-size: 12px;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    .toggle-ad-btn.active {
+      background: rgba(74, 222, 128, 0.2);
+      border-color: rgba(74, 222, 128, 0.55);
+      color: var(--green);
+    }
+
+    .ad-preview-banner {
+      display: block;
+      text-decoration: none;
+      color: var(--text-main);
+      padding: 20px 18px;
+      border-radius: 24px;
+      background: var(--ad-bg);
+      border: 1px solid var(--ad-border);
+      margin-bottom: 10px;
+    }
+
+    .ad-preview-tag {
+      display: inline-block;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--blue-bright);
+      background: rgba(37, 99, 235, 0.2);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .ad-preview-title {
+      font-size: 18px;
+      margin-bottom: 5px;
+    }
+
+    .ad-preview-desc {
+      font-size: 13px;
+      color: var(--text-sec);
+      margin-bottom: 12px;
+      line-height: 1.38;
+    }
+
+    .ad-preview-cta {
+      display: inline-block;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #ffffff;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    }
+
+    .btns-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-toast {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-sec);
+      min-height: 18px;
+    }
+
+    .empty-box {
+      padding: 16px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-sec);
+      border-radius: 16px;
+      border: 1px dashed var(--glass-border);
+      background: var(--glass-recessed);
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
+  <div class="bg-orb orb-3"></div>
+
+  <div class="app-wrap">
+    <header class="top-header">
+      <div class="brand-group">
+        <span class="brand-wordmark">
+          <span class="brand-nic">Nic</span><span class="brand-up">Up</span>
+        </span>
+        <span class="admin-badge">ADMIN</span>
+      </div>
+
+      <div class="header-actions">
+        <button id="refreshBtn" type="button" class="pill-btn primary">Обновить</button>
+        <button id="themeToggleBtn" type="button" class="pill-btn">Тема: Тёмная</button>
+      </div>
+    </header>
+
+    <section class="glass-card">
+      <div class="section-title">
+        <span>Статистика посещений</span>
+        <span id="periodDateRange" style="font-size: 12px; color: var(--text-sec);">—</span>
+      </div>
+
+      <div class="period-bar" role="tablist" aria-label="Период статистики">
+        <button type="button" class="period-btn active" data-period="day">За сутки</button>
+        <button type="button" class="period-btn" data-period="week">За неделю</button>
+        <button type="button" class="period-btn" data-period="month">За месяц</button>
+        <button type="button" class="period-btn" data-period="all">За всё время</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Зашло аккаунтов</div>
+          <div id="statActiveUsers" class="stat-val green">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Новых аккаунтов</div>
+          <div id="statNewUsers" class="stat-val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Всего в базе</div>
+          <div id="statTotalUsers" class="stat-val amber">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Кликов по рекламе</div>
+          <div id="statAdClicks" class="stat-val pink">0</div>
+        </div>
+      </div>
+
+      <div id="statsStatusToast" class="status-toast">Загрузка данных из JSONBin...</div>
+    </section>
+
+    <section class="glass-card">
+      <div class="section-title">
+        <span>Аккаунты пользователей (<span id="usersCountBadge">0</span>)</span>
+        <span style="font-size: 11px; color: var(--text-sec);">Сортировка: по последнему входу</span>
+      </div>
+
+      <div class="search-row">
+        <input id="userSearchInput" class="glass-input" type="text" placeholder="Поиск по ID, @username или имени..." />
+      </div>
+
+      <div id="usersListWrap" class="users-list"></div>
+    </section>
+
+    <section class="glass-card">
+      <div class="section-title">
+        <span>Загрузка и настройка рекламы (`ad.json`)</span>
+      </div>
+
+      <div class="ad-grid">
+        <div>
+          <button id="adEnabledBtn" type="button" class="toggle-ad-btn active">Статус баннера: Включён</button>
+
+          <div class="form-field">
+            <label class="form-label" for="adTitleInput">Заголовок</label>
+            <input id="adTitleInput" class="glass-input" type="text" maxlength="90" placeholder="Подпишись на наш канал" />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="adDescInput">Описание</label>
+            <textarea id="adDescInput" class="glass-textarea" maxlength="220" placeholder="Текст рекламного предложения..."></textarea>
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="adUrlInput">Ссылка перехода</label>
+            <input id="adUrlInput" class="glass-input" type="url" placeholder="https://t.me/your_channel" />
+          </div>
+
+          <div class="btns-row">
+            <button id="downloadAdJsonBtn" type="button" class="pill-btn primary">Скачать ad.json</button>
+            <button id="copyAdJsonBtn" type="button" class="pill-btn">Копировать JSON</button>
+          </div>
+
+          <div id="adStatusToast" class="status-toast"></div>
+        </div>
+
+        <div>
+          <div class="form-label">Предпросмотр баннера</div>
+          <a id="adPreviewLink" class="ad-preview-banner" href="https://t.me" target="_blank" rel="noopener">
+            <span class="ad-preview-tag">Реклама</span>
+            <div id="adPreviewTitle" class="ad-preview-title">Подпишись на наш канал</div>
+            <div id="adPreviewDesc" class="ad-preview-desc">Свежие подборки редких юзернеймов и обновления NicUp каждый день</div>
+            <span class="ad-preview-cta">Перейти →</span>
+          </a>
+          <pre id="adJsonCode" style="font-size: 11px; color: var(--text-sec); background: var(--glass-recessed); border: 1px solid var(--glass-border); border-radius: 14px; padding: 10px; overflow-x: auto;"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="glass-card">
+      <div class="section-title">
+        <span>Подключение к JSONBin</span>
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="binIdInput">BIN ID</label>
+        <input id="binIdInput" class="glass-input" type="text" />
+      </div>
+      <div class="form-field">
+        <label class="form-label" for="apiKeyInput">X-Master-Key</label>
+        <input id="apiKeyInput" class="glass-input" type="password" />
+      </div>
+      <button id="saveBinCfgBtn" type="button" class="pill-btn primary">Сохранить и обновить</button>
+      <div id="binCfgToast" class="status-toast"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const DEFAULT_BIN_ID = "6b0938883957a11c13b6397b";
+      const DEFAULT_API_KEY = "$2a$10$nbho.No3FFfEiqFA5FQcwuYL/kMVR1KOPuHPv0vsFdgk9eEiLbAVa";
+
+      const THEME_KEY = "nicup_admin_theme_v1";
+      const BIN_CFG_KEY = "nicup_admin_bin_cfg_v1";
+
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg) {
+        tg.ready();
+        tg.expand();
+      }
+
+      const themeToggleBtn = document.getElementById("themeToggleBtn");
+      function applyTheme(theme) {
+        const isLight = theme === "light";
+        document.body.classList.toggle("light-theme", isLight);
+        themeToggleBtn.textContent = isLight ? "Тема: Светлая" : "Тема: Тёмная";
+        try { localStorage.setItem(THEME_KEY, isLight ? "light" : "dark"); } catch (e) {}
+      }
+
+      let initTheme = "dark";
+      try { initTheme = localStorage.getItem(THEME_KEY) || "dark"; } catch (e) {}
+      applyTheme(initTheme);
+
+      themeToggleBtn.addEventListener("click", function () {
+        const isLightNow = document.body.classList.contains("light-theme");
+        applyTheme(isLightNow ? "dark" : "light");
+      });
+
+      function loadBinConfig() {
+        try {
+          const raw = localStorage.getItem(BIN_CFG_KEY);
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && parsed.binId && parsed.apiKey) {
+            return { binId: String(parsed.binId).trim(), apiKey: String(parsed.apiKey).trim() };
+          }
+        } catch (e) {}
+        return { binId: DEFAULT_BIN_ID, apiKey: DEFAULT_API_KEY };
+      }
+
+      let binCfg = loadBinConfig();
+      const binIdInput = document.getElementById("binIdInput");
+      const apiKeyInput = document.getElementById("apiKeyInput");
+      const binCfgToast = document.getElementById("binCfgToast");
+      binIdInput.value = binCfg.binId;
+      apiKeyInput.value = binCfg.apiKey;
+
+      document.getElementById("saveBinCfgBtn").addEventListener("click", function () {
+        const nextId = binIdInput.value.trim();
+        const nextKey = apiKeyInput.value.trim();
+        if (!nextId || !nextKey) {
+          binCfgToast.textContent = "Укажи BIN ID и X-Master-Key";
+          return;
+        }
+        binCfg = { binId: nextId, apiKey: nextKey };
+        try { localStorage.setItem(BIN_CFG_KEY, JSON.stringify(binCfg)); } catch (e) {}
+        binCfgToast.textContent = "Настройки сохранены";
+        fetchAllStats();
+      });
+
+      function formatDayKey(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+        const d = String(dateObj.getDate()).padStart(2, "0");
+        return y + "-" + m + "-" + d;
+      }
+
+      function getDaysForPeriod(period) {
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const daysCount = period === "day" ? 1 : (period === "week" ? 7 : (period === "month" ? 30 : null));
+
+        if (!daysCount) {
+          return { daySet: null, startKey: null, endKey: formatDayKey(today) };
+        }
+
+        const startDate = new Date(today);
+        startDate.setDate(today.getDate() - (daysCount - 1));
+
+        const daySet = new Set();
+        const cursor = new Date(startDate);
+        while (cursor <= today) {
+          daySet.add(formatDayKey(cursor));
+          cursor.setDate(cursor.getDate() + 1);
+        }
+
+        return {
+          daySet: daySet,
+          startKey: formatDayKey(startDate),
+          endKey: formatDayKey(today)
+        };
+      }
+
+      let currentRecord = { users: {}, days: {}, ad_clicks: 0 };
+      let currentPeriod = "day";
+
+      const statsStatusToast = document.getElementById("statsStatusToast");
+      const periodDateRange = document.getElementById("periodDateRange");
+      const statActiveUsers = document.getElementById("statActiveUsers");
+      const statNewUsers = document.getElementById("statNewUsers");
+      const statTotalUsers = document.getElementById("statTotalUsers");
+      const statAdClicks = document.getElementById("statAdClicks");
+      const usersListWrap = document.getElementById("usersListWrap");
+      const usersCountBadge = document.getElementById("usersCountBadge");
+      const userSearchInput = document.getElementById("userSearchInput");
+
+      function renderStatsAndUsers() {
+        const usersObj = (currentRecord && currentRecord.users && typeof currentRecord.users === "object")
+          ? currentRecord.users
+          : {};
+        const daysObj = (currentRecord && currentRecord.days && typeof currentRecord.days === "object")
+          ? currentRecord.days
+          : {};
+        const adClicks = typeof currentRecord.ad_clicks === "number" ? currentRecord.ad_clicks : 0;
+
+        const { daySet, startKey, endKey } = getDaysForPeriod(currentPeriod);
+        periodDateRange.textContent = currentPeriod === "all"
+          ? "За всё время (до " + endKey + ")"
+          : (startKey === endKey ? endKey : startKey + " — " + endKey);
+
+        const activeIds = new Set();
+
+        Object.keys(daysObj).forEach(function (dKey) {
+          if (daySet && !daySet.has(dKey)) return;
+          const dayEntry = daysObj[dKey];
+          if (dayEntry && Array.isArray(dayEntry.active_users)) {
+            dayEntry.active_users.forEach(function (uid) {
+              if (uid) activeIds.add(String(uid));
+            });
+          }
+        });
+
+        const allUserIds = new Set(Object.keys(usersObj));
+        if (currentPeriod === "all") {
+          allUserIds.forEach(function (uid) { activeIds.add(uid); });
+        }
+
+        const rows = [];
+        let newCount = 0;
+
+        activeIds.forEach(function (uid) {
+          const u = usersObj[uid] || {};
+          const firstSeen = u.first_seen || "";
+          const lastSeen = u.last_seen || "";
+          const isNewInPeriod = currentPeriod === "all"
+            ? Boolean(firstSeen)
+            : (firstSeen && daySet ? daySet.has(firstSeen) : false);
+
+          if (isNewInPeriod) newCount++;
+
+          const displayName = u.name || u.first_name || "";
+          const username = u.username ? String(u.username).replace(/^@/, "") : "";
+
+          rows.push({
+            id: uid,
+            name: displayName,
+            username: username,
+            firstSeen: firstSeen || "—",
+            lastSeen: lastSeen || (currentPeriod === "day" ? endKey : "—"),
+            isNew: isNewInPeriod
+          });
+        });
+
+        Object.keys(usersObj).forEach(function (uid) {
+          if (activeIds.has(uid)) return;
+          const u = usersObj[uid] || {};
+          const lastSeen = u.last_seen || "";
+          const firstSeen = u.first_seen || "";
+          const inRange = daySet ? (daySet.has(lastSeen) || daySet.has(firstSeen)) : true;
+          if (inRange) {
+            const isNewInPeriod = currentPeriod === "all" ? Boolean(firstSeen) : (firstSeen && daySet ? daySet.has(firstSeen) : false);
+            if (isNewInPeriod) newCount++;
+            rows.push({
+              id: uid,
+              name: u.name || u.first_name || "",
+              username: u.username ? String(u.username).replace(/^@/, "") : "",
+              firstSeen: firstSeen || "—",
+              lastSeen: lastSeen || "—",
+              isNew: isNewInPeriod
+            });
+          }
+        });
+
+        rows.sort(function (a, b) {
+          if (a.lastSeen !== b.lastSeen) return String(b.lastSeen).localeCompare(String(a.lastSeen));
+          return String(b.id).localeCompare(String(a.id));
+        });
+
+        statActiveUsers.textContent = String(rows.length);
+        statNewUsers.textContent = String(newCount);
+        statTotalUsers.textContent = String(allUserIds.size);
+        statAdClicks.textContent = String(adClicks);
+
+        const q = (userSearchInput.value || "").trim().toLowerCase();
+        const filtered = q
+          ? rows.filter(function (r) {
+              return (
+                r.id.toLowerCase().indexOf(q) !== -1 ||
+                r.name.toLowerCase().indexOf(q) !== -1 ||
+                r.username.toLowerCase().indexOf(q) !== -1
+              );
+            })
+          : rows;
+
+        usersCountBadge.textContent = String(filtered.length);
+
+        if (!filtered.length) {
+          usersListWrap.innerHTML = '<div class="empty-box">За выбранный период аккаунтов не найдено.</div>';
+          return;
+        }
+
+        usersListWrap.innerHTML = "";
+        filtered.forEach(function (r) {
+          const item = document.createElement("div");
+          item.className = "user-row";
+
+          const main = document.createElement("div");
+          main.className = "user-main";
+
+          const title = document.createElement("div");
+          title.className = "user-title";
+          const labelParts = [];
+          if (r.name) labelParts.push(r.name);
+          if (r.username) labelParts.push("@" + r.username);
+          labelParts.push("ID: " + r.id);
+          title.textContent = labelParts.join(" · ");
+
+          const sub = document.createElement("div");
+          sub.className = "user-sub";
+          sub.textContent = "Первый вход: " + r.firstSeen + " · Последний вход: " + r.lastSeen;
+
+          main.appendChild(title);
+          main.appendChild(sub);
+
+          const badges = document.createElement("div");
+          badges.className = "user-badges";
+
+          const badge = document.createElement("span");
+          badge.className = "tag-pill" + (r.isNew ? " new" : "");
+          badge.textContent = r.isNew ? "Новый" : "Активен";
+          badges.appendChild(badge);
+
+          item.appendChild(main);
+          item.appendChild(badges);
+          usersListWrap.appendChild(item);
+        });
+      }
+
+      function fetchAllStats() {
+        statsStatusToast.textContent = "Обновление данных...";
+        const url = "https://api.jsonbin.io/v3/b/" + encodeURIComponent(binCfg.binId) + "/latest?t=" + Date.now();
+        fetch(url, {
+          cache: "no-store",
+          headers: { "X-Master-Key": binCfg.apiKey }
+        })
+          .then(function (r) {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then(function (body) {
+            const rec = (body && body.record && typeof body.record === "object") ? body.record : body;
+            currentRecord = {
+              users: (rec && rec.users && typeof rec.users === "object") ? rec.users : {},
+              days: (rec && rec.days && typeof rec.days === "object") ? rec.days : {},
+              ad_clicks: (rec && typeof rec.ad_clicks === "number") ? rec.ad_clicks : 0
+            };
+            renderStatsAndUsers();
+            statsStatusToast.textContent = "Синхронизировано в " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+          })
+          .catch(function (err) {
+            statsStatusToast.textContent = "Не удалось загрузить статистику (" + err.message + ")";
+            renderStatsAndUsers();
+          });
+      }
+
+      document.querySelectorAll(".period-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          currentPeriod = btn.getAttribute("data-period") || "day";
+          document.querySelectorAll(".period-btn").forEach(function (b) {
+            b.classList.toggle("active", b === btn);
+          });
+          renderStatsAndUsers();
+        });
+      });
+
+      userSearchInput.addEventListener("input", renderStatsAndUsers);
+      document.getElementById("refreshBtn").addEventListener("click", fetchAllStats);
+
+      // Загрузка и редактирование ad.json
+      const adEnabledBtn = document.getElementById("adEnabledBtn");
+      const adTitleInput = document.getElementById("adTitleInput");
+      const adDescInput = document.getElementById("adDescInput");
+      const adUrlInput = document.getElementById("adUrlInput");
+      const adPreviewLink = document.getElementById("adPreviewLink");
+      const adPreviewTitle = document.getElementById("adPreviewTitle");
+      const adPreviewDesc = document.getElementById("adPreviewDesc");
+      const adJsonCode = document.getElementById("adJsonCode");
+      const adStatusToast = document.getElementById("adStatusToast");
+
+      let adEnabled = true;
+
+      function getAdPayload() {
+        return {
+          enabled: adEnabled,
+          title: adTitleInput.value.trim() || "Подпишись на наш канал",
+          desc: adDescInput.value.trim() || "Свежие подборки редких юзернеймов и обновления NicUp каждый день",
+          url: adUrlInput.value.trim() || "https://t.me"
+        };
+      }
+
+      function syncAdPreview() {
+        const payload = getAdPayload();
+        adEnabledBtn.classList.toggle("active", payload.enabled);
+        adEnabledBtn.textContent = payload.enabled ? "Статус баннера: Включён" : "Статус баннера: Выключен";
+        adPreviewTitle.textContent = payload.title;
+        adPreviewDesc.textContent = payload.desc;
+        adPreviewLink.href = payload.url;
+        adPreviewLink.style.opacity = payload.enabled ? "1" : "0.5";
+        adJsonCode.textContent = JSON.stringify(payload, null, 2);
+      }
+
+      adEnabledBtn.addEventListener("click", function () {
+        adEnabled = !adEnabled;
+        syncAdPreview();
+      });
+
+      [adTitleInput, adDescInput, adUrlInput].forEach(function (el) {
+        el.addEventListener("input", syncAdPreview);
+      });
+
+      fetch("./ad.json?t=" + Date.now(), { cache: "no-store" })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (cfg) {
+          if (!cfg || typeof cfg !== "object") return;
+          adEnabled = cfg.enabled !== false;
+          if (cfg.title) adTitleInput.value = cfg.title;
+          if (cfg.desc) adDescInput.value = cfg.desc;
+          if (cfg.url) adUrlInput.value = cfg.url;
+          syncAdPreview();
+        })
+        .catch(function () { syncAdPreview(); });
+
+      document.getElementById("downloadAdJsonBtn").addEventListener("click", function () {
+        const jsonStr = JSON.stringify(getAdPayload(), null, 2);
+        const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "ad.json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        adStatusToast.textContent = "Файл ad.json скачан — залей его в корень репозитория рядом с index.html";
+      });
+
+      document.getElementById("copyAdJsonBtn").addEventListener("click", function () {
+        const jsonStr = JSON.stringify(getAdPayload(), null, 2);
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(jsonStr).catch(function () {});
+        }
+        adStatusToast.textContent = "JSON рекламы скопирован в буфер обмена";
+      });
+
+      syncAdPreview();
+      fetchAllStats();
+    })();
+  </script>
+</body>
+</html>
